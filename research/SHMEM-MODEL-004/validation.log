@@ -1,0 +1,8 @@
+checked 1
+checked 301
+checked 601
+checked 901
+checked 1201
+PASS 1201 scenarios, 4804 AIO area comparisons and 1201 auto WAL comparisons
+AIO subtotal downward steps: 49
+PASS 5 invalid-input negative controls
