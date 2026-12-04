@@ -1,0 +1,345 @@
+diff --git a/doc/src/sgml/ref/postgres-ref.sgml b/doc/src/sgml/ref/postgres-ref.sgml
+index b13a16a..2798b9e 100644
+--- a/doc/src/sgml/ref/postgres-ref.sgml
++++ b/doc/src/sgml/ref/postgres-ref.sgml
+@@ -359,6 +359,40 @@ PostgreSQL documentation
+       </listitem>
+      </varlistentry>
+ 
++     <varlistentry>
++      <term><option>--explain-shmem</option></term>
++      <listitem>
++       <para>
++        Reports the estimated size of the main shared memory segment, in
++        bytes, for the specified configuration, and exits before allocating
++        the segment or accepting connections.  It uses the same startup
++        calculation as <xref linkend="guc-shared-memory-size"/>, including
++        requests from libraries in <xref linkend="guc-shared-preload-libraries"/>.
++        Command-line parameter overrides can be used to compare configurations.
++        This option cannot be combined with <option>-C</option>.
++       </para>
++       <para>
++        For each named request the report shows its size and its contribution
++        to the estimate, including alignment.  Other rows account for the
++        shared memory index, general reserve, legacy extension requests
++        (reported in aggregate), and final rounding.  The contributions sum
++        to the total.  These are estimates, distinct from the actual
++        allocations shown by <link linkend="view-pg-shmem-allocations"><structname>pg_shmem_allocations</structname></link>.
++        Dynamic allocations after startup are not estimated.  The number of
++        huge pages required, when available, is also reported; this does not
++        indicate whether those pages are available on the system.
++       </para>
++       <para>
++        As for runtime-computed parameters queried with <option>-C</option>,
++        the server must be shut down.  The command temporarily creates the
++        normal data directory lock file (<filename>postmaster.pid</filename>),
++        so tools checking server status may see it as running.  Preloaded
++        libraries execute their usual startup request code and may have side
++        effects of their own.
++       </para>
++      </listitem>
++     </varlistentry>
++
+      <varlistentry>
+       <term><option>-?</option></term>
+       <term><option>--help</option></term>
+diff --git a/src/backend/main/main.c b/src/backend/main/main.c
+index f0580ae..12784c5 100644
+--- a/src/backend/main/main.c
++++ b/src/backend/main/main.c
+@@ -406,6 +406,7 @@ help(const char *progname)
+ 	printf(_("  -V, --version      output version information, then exit\n"));
+ 	printf(_("  --NAME=VALUE       set run-time parameter\n"));
+ 	printf(_("  --describe-config  describe configuration parameters, then exit\n"));
++	printf(_("  --explain-shmem    explain estimated shared memory size, then exit\n"));
+ 	printf(_("  -?, --help         show this help, then exit\n"));
+ 
+ 	printf(_("\nDeveloper options:\n"));
+diff --git a/src/backend/postmaster/postmaster.c b/src/backend/postmaster/postmaster.c
+index 34d1c8a..10bbb9f 100644
+--- a/src/backend/postmaster/postmaster.c
++++ b/src/backend/postmaster/postmaster.c
+@@ -95,6 +95,7 @@
+ #include "common/file_perm.h"
+ #include "common/pg_prng.h"
+ #include "lib/ilist.h"
++#include "lib/stringinfo.h"
+ #include "libpq/libpq.h"
+ #include "libpq/pqsignal.h"
+ #include "pgstat.h"
+@@ -501,6 +502,8 @@ PostmasterMain(int argc, char *argv[])
+ 	char	   *userDoption = NULL;
+ 	bool		listen_addr_saved = false;
+ 	char	   *output_config_variable = NULL;
++	bool		explain_shmem = false;
++	StringInfoData shmem_report;
+ 
+ 	InitProcessGlobals();
+ 
+@@ -617,6 +620,11 @@ PostmasterMain(int argc, char *argv[])
+ 				break;
+ 
+ 			case '-':
++				if (strcmp(optctx.optarg, "explain-shmem") == 0)
++				{
++					explain_shmem = true;
++					break;
++				}
+ 
+ 				/*
+ 				 * Error if the user misplaced a special must-be-first option
+@@ -782,6 +790,11 @@ PostmasterMain(int argc, char *argv[])
+ 		ExitPostmaster(1);
+ 	}
+ 
++	if (explain_shmem && output_config_variable != NULL)
++		ereport(ERROR,
++				(errcode(ERRCODE_SYNTAX_ERROR),
++				 errmsg("--explain-shmem cannot be combined with -C")));
++
+ 	/*
+ 	 * Locate the proper configuration files and data directory, and read
+ 	 * postgresql.conf for the first time.
+@@ -979,7 +992,13 @@ PostmasterMain(int argc, char *argv[])
+ 	 * shared memory, determine the value of any runtime-computed GUCs that
+ 	 * depend on the amount of shared memory required.
+ 	 */
+-	InitializeShmemGUCs();
++	if (explain_shmem)
++	{
++		initStringInfo(&shmem_report);
++		InitializeShmemGUCsWithReport(&shmem_report);
++	}
++	else
++		InitializeShmemGUCs();
+ 
+ 	/*
+ 	 * Now that modules have been loaded, we can process any custom resource
+@@ -987,6 +1006,16 @@ PostmasterMain(int argc, char *argv[])
+ 	 */
+ 	InitializeWalConsistencyChecking();
+ 
++	/* Like runtime-computed -C, exit before allocating shared memory. */
++	if (explain_shmem)
++	{
++		if (fputs(shmem_report.data, stdout) == EOF || fflush(stdout) == EOF)
++			ereport(ERROR,
++					(errcode_for_file_access(),
++					 errmsg("could not write shared memory report: %m")));
++		ExitPostmaster(0);
++	}
++
+ 	/*
+ 	 * If -C was specified with a runtime-computed GUC, we held off printing
+ 	 * the value earlier, as the GUC was not yet initialized.  We handle -C
+diff --git a/src/backend/storage/ipc/ipci.c b/src/backend/storage/ipc/ipci.c
+index e149a73..02c7aa2 100644
+--- a/src/backend/storage/ipc/ipci.c
++++ b/src/backend/storage/ipc/ipci.c
+@@ -14,6 +14,7 @@
+  */
+ #include "postgres.h"
+ 
++#include "lib/stringinfo.h"
+ #include "miscadmin.h"
+ #include "pgstat.h"
+ #include "storage/dsm.h"
+@@ -53,10 +54,11 @@ RequestAddinShmemSpace(Size size)
+  * CalculateShmemSize
+  *		Calculates the amount of shared memory needed.
+  */
+-Size
+-CalculateShmemSize(void)
++static Size
++CalculateShmemSizeInternal(StringInfo report)
+ {
+ 	Size		size;
++	Size		before;
+ 
+ 	/*
+ 	 * Size of the Postgres shared-memory block is estimated via moderately-
+@@ -68,17 +70,33 @@ CalculateShmemSize(void)
+ 	 * during the actual allocation phase.
+ 	 */
+ 	size = 100000;
+-	size = add_size(size, ShmemGetRequestedSize());
++	if (report)
++		ShmemReportEntry(report, "overhead", "General reserve", size, size);
++	size = add_size(size, report ? ShmemGetRequestedSizeWithReport(report) :
++					ShmemGetRequestedSize());
+ 
+ 	/* include additional requested shmem from preload libraries */
+ 	size = add_size(size, total_addin_request);
++	if (report)
++		ShmemReportEntry(report, "legacy", "Add-in requests",
++						 total_addin_request, total_addin_request);
+ 
+ 	/* might as well round it off to a multiple of a typical page size */
++	before = size;
+ 	size = add_size(size, 8192 - (size % 8192));
++	if (report)
++		ShmemReportEntry(report, "overhead", "Segment rounding", 0,
++						 size - before);
+ 
+ 	return size;
+ }
+ 
++Size
++CalculateShmemSize(void)
++{
++	return CalculateShmemSizeInternal(NULL);
++}
++
+ #ifdef EXEC_BACKEND
+ /*
+  * AttachSharedMemoryStructs
+@@ -187,6 +205,12 @@ RegisterBuiltinShmemCallbacks(void)
+  */
+ void
+ InitializeShmemGUCs(void)
++{
++	InitializeShmemGUCsWithReport(NULL);
++}
++
++void
++InitializeShmemGUCsWithReport(StringInfo report)
+ {
+ 	char		buf[64];
+ 	Size		size_b;
+@@ -196,7 +220,11 @@ InitializeShmemGUCs(void)
+ 	/*
+ 	 * Calculate the shared memory size and round up to the nearest megabyte.
+ 	 */
+-	size_b = CalculateShmemSize();
++	if (report)
++		appendStringInfoString(report, "Kind\tBase bytes\tContribution bytes\tName\n");
++	size_b = report ? CalculateShmemSizeInternal(report) : CalculateShmemSize();
++	if (report)
++		appendStringInfo(report, "Total bytes\t%zu\n", size_b);
+ 	size_mb = add_size(size_b, (1024 * 1024) - 1) / (1024 * 1024);
+ 	sprintf(buf, "%zu", size_mb);
+ 	SetConfigOption("shared_memory_size", buf,
+@@ -216,7 +244,13 @@ InitializeShmemGUCs(void)
+ 		sprintf(buf, "%zu", hp_required);
+ 		SetConfigOption("shared_memory_size_in_huge_pages", buf,
+ 						PGC_INTERNAL, PGC_S_DYNAMIC_DEFAULT);
++		if (report)
++			appendStringInfo(report, "Huge page size bytes\t%zu\n"
++							 "Huge pages required\t%zu\n", hp_size, hp_required);
+ 	}
++	else if (report)
++		appendStringInfoString(report, "Huge page size bytes\tunavailable\n"
++							   "Huge pages required\tunavailable\n");
+ 
+ 	sprintf(buf, "%d", ProcGlobalSemas());
+ 	SetConfigOption("num_os_semaphores", buf, PGC_INTERNAL, PGC_S_DYNAMIC_DEFAULT);
+diff --git a/src/backend/storage/ipc/shmem.c b/src/backend/storage/ipc/shmem.c
+index 8d81893..43c9bed 100644
+--- a/src/backend/storage/ipc/shmem.c
++++ b/src/backend/storage/ipc/shmem.c
+@@ -134,6 +134,7 @@
+ #include "common/int.h"
+ #include "fmgr.h"
+ #include "funcapi.h"
++#include "lib/stringinfo.h"
+ #include "miscadmin.h"
+ #include "port/pg_bitutils.h"
+ #include "port/pg_numa.h"
+@@ -397,25 +398,69 @@ ShmemRequestInternal(ShmemStructOpts *options, ShmemRequestKind kind)
+  */
+ size_t
+ ShmemGetRequestedSize(void)
++{
++	return ShmemGetRequestedSizeWithReport(NULL);
++}
++
++/* Append a row, escaping names that contain row or column separators. */
++void
++ShmemReportEntry(StringInfo report, const char *kind, const char *name,
++				 Size base, Size contribution)
++{
++	appendStringInfo(report, "%s\t%zu\t%zu\t", kind, base, contribution);
++	for (; *name; name++)
++	{
++		switch (*name)
++		{
++			case '\t':
++				appendStringInfoString(report, "\\t");
++				break;
++			case '\n':
++				appendStringInfoString(report, "\\n");
++				break;
++			case '\r':
++				appendStringInfoString(report, "\\r");
++				break;
++			case '\\':
++				appendStringInfoString(report, "\\\\");
++				break;
++			default:
++				appendStringInfoChar(report, *name);
++				break;
++		}
++	}
++	appendStringInfoChar(report, '\n');
++}
++
++size_t
++ShmemGetRequestedSizeWithReport(StringInfo report)
+ {
+ 	size_t		size;
++	size_t		before;
+ 
+ 	/* memory needed for the ShmemIndex */
+ 	size = hash_estimate_size(list_length(pending_shmem_requests) + SHMEM_INDEX_ADDITIONAL_SIZE,
+ 							  sizeof(ShmemIndexEnt));
++	before = size;
+ 	size = CACHELINEALIGN(size);
++	if (report)
++		ShmemReportEntry(report, "overhead", "ShmemIndex", before, size);
+ 
+ 	/* memory needed for all the requested areas */
+ 	foreach_ptr(ShmemRequest, request, pending_shmem_requests)
+ 	{
+ 		size_t		alignment = request->options->alignment;
+ 
++		before = size;
+ 		/* pad the start address for alignment like ShmemAllocRaw() does */
+ 		if (alignment < PG_CACHE_LINE_SIZE)
+ 			alignment = PG_CACHE_LINE_SIZE;
+ 		size = TYPEALIGN(alignment, size);
+ 
+ 		size = add_size(size, request->options->size);
++		if (report)
++			ShmemReportEntry(report, "request", request->options->name,
++							 request->options->size, size - before);
+ 	}
+ 
+ 	return size;
+diff --git a/src/include/storage/ipc.h b/src/include/storage/ipc.h
+index b205b00..ec4023b 100644
+--- a/src/include/storage/ipc.h
++++ b/src/include/storage/ipc.h
+@@ -84,5 +84,7 @@ extern void CreateSharedMemoryAndSemaphores(void);
+ extern void AttachSharedMemoryStructs(void);
+ #endif
+ extern void InitializeShmemGUCs(void);
++struct StringInfoData;
++extern void InitializeShmemGUCsWithReport(struct StringInfoData *report);
+ 
+ #endif							/* IPC_H */
+diff --git a/src/include/storage/shmem_internal.h b/src/include/storage/shmem_internal.h
+index 8746b61..06132d2 100644
+--- a/src/include/storage/shmem_internal.h
++++ b/src/include/storage/shmem_internal.h
+@@ -36,7 +36,11 @@ extern void ResetShmemAllocator(void);
+ 
+ extern void ShmemRequestInternal(ShmemStructOpts *options, ShmemRequestKind kind);
+ 
++struct StringInfoData;
+ extern size_t ShmemGetRequestedSize(void);
++extern size_t ShmemGetRequestedSizeWithReport(struct StringInfoData *report);
++extern void ShmemReportEntry(struct StringInfoData *report, const char *kind,
++							 const char *name, Size base, Size contribution);
+ extern void ShmemInitRequested(void);
+ #ifdef EXEC_BACKEND
+ extern void ShmemAttachRequested(void);
