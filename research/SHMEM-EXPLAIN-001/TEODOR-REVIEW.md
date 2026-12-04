@@ -1,0 +1,20 @@
+# Teodor — adversarial review of SHMEM-EXPLAIN-001
+
+Simulated reviewer, same model/context as the implementation. Not a review or approval by Teodor Sigaev. Review of `0001-explain-shmem.patch` (SHA256 80d7ce4820eda8d7356eb7c4aca8acfbc0fdbe98a01b4712667f84df978c89f3), base f03a0f879631d2e310f01d9bf0016d5298f4dbe0.
+
+## Blocking for unconditional acceptance, not for feasibility
+
+1. **PID contract still misleading.** `PostmasterMain` takes the existing lock and exits before the main loop. `pg_ctl status` says server is running during the delayed report. The old runtime-computed `-C` already has this problem. Do not claim read-only access to arbitrary live PGDATA, transparent monitoring, or immediate cancellation. Developer response: the patch deliberately preserves the lock; ordinary startup, competing report and live server tests prove exclusion on this Linux lab; normal/error exits clean up, stale PID after SIGKILL is recovered on next run. Offline-only CLI and side effects documented. A product-level decision on temporary PID is still required before upstream submission. No alternative lock protocol added.
+2. **Scope of estimates.** `ShmemGetRequestedSizeWithReport` uses estimated index size and padding, not actual allocation placement. Test exact sum of contributions against actual total with huge_pages=off, not exact allocated_size per row. The `legacy` row is an aggregate; allocations during init and later requests need not have individually attributable estimates. Developer response: report separates base bytes and contribution; docs distinguish estimate from actual allocations. All nine sizing cases match stock and patched server totals byte-for-byte, actual named size dictionaries unchanged; mixed legacy/new API probe and non-default alignment are included. Huge-page-on tests compute the same requirement but do not establish allocation success.
+3. **Portability and coverage.** `InitializeShmemGUCsWithReport` formats `Size` with `%zu` as existing code does; unsupported huge pages represented as unavailable. No new OS-specific implementation, but Windows/EXEC_BACKEND, unsupported huge pages, real huge-page allocation, upstream PG19 branch, broad regression suite and native TAP integration are untested. Standalone Python suite is a feasibility harness, not the final upstream test. No production acceptance or backport implied.
+
+## Additional findings
+
+- Existing unchecked alignment/overflow behavior is inherited; no new calculation of sizes. Do not infer arbitrary extreme configuration support from tested cases.
+- Optional sink uses process-local StringInfo and never runs a request callback a second time. Selected Frida hooks verified 80 requests, one callback pass, one report calculation, zero calls to the segment creation and requested-area initialization functions, then normal lock cleanup. The static/internal CalculateShmemSizeInternal symbol was unresolved (likely optimized); do not claim it was traced directly. Code and independent runtime total remain the arithmetic oracle.
+- Escapes tabs/newlines/CR/backslashes in extension names and checks stdout write/flush failure; test mixed name and /dev/full. TSV-like layout (four-column detail, two-column footer) is not yet a stable machine interface. Further output design, localization, and escaping all terminal-control characters are optional for follow-up; extensions themselves can execute arbitrary code.
+- Existing function signatures and normal startup path are retained through wrappers. No allocator, catalog, WAL, GUC table, lock or signal code changes. Potential simplification of internal wrapper layering is an optional style review, not a demonstrated correctness problem.
+
+## Verdict
+
+GO for a minimal offline feasibility prototype. No architectural blocker in memory accounting found in the tested scope. Do not promote to a production/upstream patch until user accepts the temporary-PID contract and the remaining platform/native-test and interface questions are addressed. If the strict original no-PGDATA-write contract is retained, this variant is not a solution to that contract.
