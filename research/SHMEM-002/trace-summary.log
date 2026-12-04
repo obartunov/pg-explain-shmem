@@ -1,0 +1,52 @@
+core hooks 24 missing ['XLOGChooseNumBuffers'] events 90
+  SelectConfigFiles: 0
+  checkDataDir: 0
+  ChangeToDataDir: 0
+  CreateDataDirLockFile: 0
+  LocalProcessControlFile: 0
+  ReadControlFile: 0
+  RegisterBuiltinShmemCallbacks: 1
+  ApplyLauncherRegister: 1
+  process_shared_preload_libraries: 1
+  load_libraries: 1
+  InitializeMaxBackends: 1
+  InitPostmasterChildSlots: 1
+  InitializeFastPathLocks: 1
+  process_shmem_requests: 1
+  ShmemCallRequestCallbacks: 1
+  ShmemRequestInternal: 76
+  XLOGShmemRequest: 1
+  AioShmemRequest: 1
+  GetHugePageSize: 1
+  InitializeShmemGUCsWithReport: 1
+  ShmemGetRequestedSizeWithReport: 1
+  CreateSharedMemoryAndSemaphores: 0
+  ShmemInitRequested: 0
+  UnlinkLockFiles: 0
+PASS
+full hooks 24 missing ['XLOGChooseNumBuffers'] events 97
+  SelectConfigFiles: 1
+  checkDataDir: 1
+  ChangeToDataDir: 1
+  CreateDataDirLockFile: 1
+  LocalProcessControlFile: 1
+  ReadControlFile: 1
+  RegisterBuiltinShmemCallbacks: 1
+  ApplyLauncherRegister: 1
+  process_shared_preload_libraries: 1
+  load_libraries: 1
+  InitializeMaxBackends: 1
+  InitPostmasterChildSlots: 1
+  InitializeFastPathLocks: 1
+  process_shmem_requests: 1
+  ShmemCallRequestCallbacks: 1
+  ShmemRequestInternal: 76
+  XLOGShmemRequest: 1
+  AioShmemRequest: 1
+  GetHugePageSize: 1
+  InitializeShmemGUCsWithReport: 1
+  ShmemGetRequestedSizeWithReport: 1
+  CreateSharedMemoryAndSemaphores: 0
+  ShmemInitRequested: 0
+  UnlinkLockFiles: 1
+PASS
