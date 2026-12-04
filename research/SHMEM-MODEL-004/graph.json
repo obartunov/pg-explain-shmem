@@ -1,0 +1,586 @@
+{
+  "schema": "typed-expression-dag-v1",
+  "baseline": "f03a0f879631d2e310f01d9bf0016d5298f4dbe0",
+  "scope": "partial core; normalized inputs; four AIO area sizes, auto WAL buffers and derived process/concurrency state",
+  "composition": [
+    "explicit -1 AIO selector; MaxBackends initially zero"
+  ],
+  "nodes": [
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "shared_buffers"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "max_connections"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "autovacuum_worker_slots"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "max_worker_processes"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "max_wal_senders"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "wal_segment_size"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "io_max_concurrency"
+    },
+    {
+      "op": "input",
+      "bits": 32,
+      "args": [],
+      "name": "io_max_combine_limit"
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 0
+    },
+    {
+      "op": "icmp",
+      "bits": 1,
+      "args": [
+        8,
+        8
+      ],
+      "pred": "eq",
+      "operand_bits": 32
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 2
+    },
+    {
+      "op": "add",
+      "bits": 32,
+      "args": [
+        1,
+        10
+      ],
+      "flags": []
+    },
+    {
+      "op": "add",
+      "bits": 32,
+      "args": [
+        11,
+        2
+      ],
+      "flags": []
+    },
+    {
+      "op": "add",
+      "bits": 32,
+      "args": [
+        12,
+        3
+      ],
+      "flags": []
+    },
+    {
+      "op": "add",
+      "bits": 32,
+      "args": [
+        13,
+        4
+      ],
+      "flags": []
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 262143
+    },
+    {
+      "op": "icmp",
+      "bits": 1,
+      "args": [
+        14,
+        15
+      ],
+      "pred": "ugt",
+      "operand_bits": 32
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 32
+    },
+    {
+      "op": "sdiv",
+      "bits": 32,
+      "args": [
+        0,
+        17
+      ],
+      "flags": []
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 8192
+    },
+    {
+      "op": "sdiv",
+      "bits": 32,
+      "args": [
+        5,
+        19
+      ],
+      "flags": []
+    },
+    {
+      "op": "smin",
+      "bits": 32,
+      "args": [
+        18,
+        20
+      ]
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 8
+    },
+    {
+      "op": "smax",
+      "bits": 32,
+      "args": [
+        21,
+        22
+      ]
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 38
+    },
+    {
+      "op": "add",
+      "bits": 32,
+      "args": [
+        14,
+        24
+      ],
+      "flags": [
+        "nsw"
+      ]
+    },
+    {
+      "op": "udiv",
+      "bits": 32,
+      "args": [
+        0,
+        25
+      ],
+      "flags": []
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 1
+    },
+    {
+      "op": "smax",
+      "bits": 32,
+      "args": [
+        26,
+        27
+      ]
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": 64
+    },
+    {
+      "op": "umin",
+      "bits": 32,
+      "args": [
+        28,
+        29
+      ]
+    },
+    {
+      "op": "const",
+      "bits": 32,
+      "args": [],
+      "value": -1
+    },
+    {
+      "op": "icmp",
+      "bits": 1,
+      "args": [
+        6,
+        31
+      ],
+      "pred": "eq",
+      "operand_bits": 32
+    },
+    {
+      "op": "select",
+      "bits": 32,
+      "args": [
+        32,
+        30,
+        6
+      ]
+    },
+    {
+      "op": "zext",
+      "bits": 64,
+      "args": [
+        25
+      ],
+      "from_bits": 32,
+      "nonnegative": false
+    },
+    {
+      "op": "const",
+      "bits": 64,
+      "args": [],
+      "value": 328
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        34,
+        35
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        34,
+        35
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "icmp",
+      "bits": 1,
+      "args": [
+        33,
+        8
+      ],
+      "pred": "sgt",
+      "operand_bits": 32
+    },
+    {
+      "op": "zext",
+      "bits": 64,
+      "args": [
+        33
+      ],
+      "from_bits": 32,
+      "nonnegative": true
+    },
+    {
+      "op": "const",
+      "bits": 64,
+      "args": [],
+      "value": 144
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        39,
+        40
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        39,
+        40
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        34,
+        41
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        34,
+        41
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "sext",
+      "bits": 64,
+      "args": [
+        7
+      ],
+      "from_bits": 32,
+      "nonnegative": false
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        45,
+        34
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        45,
+        34
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "sext",
+      "bits": 64,
+      "args": [
+        33
+      ],
+      "from_bits": 32,
+      "nonnegative": false
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        46,
+        48
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        46,
+        48
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "const",
+      "bits": 64,
+      "args": [],
+      "value": 16
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        51,
+        49
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        51,
+        49
+      ],
+      "operand_bits": 64
+    },
+    {
+      "op": "const",
+      "bits": 64,
+      "args": [],
+      "value": 8
+    },
+    {
+      "op": "mul",
+      "bits": 64,
+      "args": [
+        54,
+        49
+      ],
+      "flags": []
+    },
+    {
+      "op": "overflow_mul",
+      "bits": 1,
+      "args": [
+        54,
+        49
+      ],
+      "operand_bits": 64
+    }
+  ],
+  "outputs": {
+    "MaxBackends": 14,
+    "auto_wal_buffers": 23,
+    "auto_io_max_concurrency": 30,
+    "effective_io_max_concurrency": 33,
+    "AioBackend": 36,
+    "AioHandle": 43,
+    "AioHandleIOV": 52,
+    "AioHandleData": 55
+  },
+  "guards": [
+    {
+      "node": 9,
+      "want": true,
+      "source": "InitializeMaxBackends: br i1 %2, label %4, label %3"
+    },
+    {
+      "node": 16,
+      "want": false,
+      "source": "InitializeMaxBackends: br i1 %13, label %14, label %15"
+    },
+    {
+      "node": 37,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 38,
+      "want": true,
+      "source": "graph_AioHandleShmemSize: br i1 %2, label %4, label %3"
+    },
+    {
+      "node": 42,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 44,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 47,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 50,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 53,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    },
+    {
+      "node": 56,
+      "want": false,
+      "source": "mul_size: br i1 %4, label %5, label %6"
+    }
+  ],
+  "dependencies": {
+    "MaxBackends": [
+      "autovacuum_worker_slots",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes"
+    ],
+    "auto_wal_buffers": [
+      "shared_buffers",
+      "wal_segment_size"
+    ],
+    "auto_io_max_concurrency": [
+      "autovacuum_worker_slots",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes",
+      "shared_buffers"
+    ],
+    "effective_io_max_concurrency": [
+      "autovacuum_worker_slots",
+      "io_max_concurrency",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes",
+      "shared_buffers"
+    ],
+    "AioBackend": [
+      "autovacuum_worker_slots",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes"
+    ],
+    "AioHandle": [
+      "autovacuum_worker_slots",
+      "io_max_concurrency",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes",
+      "shared_buffers"
+    ],
+    "AioHandleIOV": [
+      "autovacuum_worker_slots",
+      "io_max_combine_limit",
+      "io_max_concurrency",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes",
+      "shared_buffers"
+    ],
+    "AioHandleData": [
+      "autovacuum_worker_slots",
+      "io_max_combine_limit",
+      "io_max_concurrency",
+      "max_connections",
+      "max_wal_senders",
+      "max_worker_processes",
+      "shared_buffers"
+    ]
+  },
+  "ir_sha256": {
+    "aio": "4e34306ed433b6880b7db601b053d164c6a9ad7eb7401fb69941b558c734c774",
+    "wal": "4a045221a9c9090e1d061d4f8ab19ab33f17aec94f7cb2f7bf8c6d4fc268976f",
+    "backends": "029dc725e7db2f937eaa2accc35787166ba4ebc4423f302de201b6f6a935b655",
+    "math": "c9919cc1c569f64700c1b87162bc940ff7840ab289e2c5f1c3d7b3d056f8a18c"
+  }
+}
