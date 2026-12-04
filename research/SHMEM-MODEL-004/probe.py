@@ -1,0 +1,6 @@
+from pathlib import Path
+import subprocess as s
+src=Path('/tmp/pg-dev-kit/src'); out=Path(__file__).resolve().parent
+units={'aio':('storage/aio/aio_init.c',['AioChooseMaxConcurrency','AioProcs','AioBackendShmemSize','AioHandleShmemSize','AioHandleIOVShmemSize','AioHandleDataShmemSize']), 'wal':('access/transam/xlog.c',['XLOGChooseNumBuffers']), 'backends':('utils/init/postinit.c',['InitializeMaxBackends']), 'math':('utils/mmgr/mcxt.c',['add_size','mul_size'])}
+for key,(file,fs) in units.items():
+ p=out/(key+'.c'); p.write_text('#include "'+str(src/'src/backend'/file)+'"\n'+''.join(('void' if f=='InitializeMaxBackends' else 'int' if 'Choose' in f else 'uint32' if f=='AioProcs' else 'Size')+' graph_'+f+'('+('Size a, Size b' if key=='math' else 'void')+') { '+('' if f=='InitializeMaxBackends' else 'return ')+f+'('+('a,b' if key=='math' else '')+'); }\n' for f in fs)); r=s.run(['clang','-D_GNU_SOURCE','-I'+str(src/'src/include'),'-I/tmp/pg-dev-kit/install/include/postgresql/server','-I/tmp/pg-dev-kit/install/include/postgresql/internal','-O2','-S','-emit-llvm',str(p),'-o',str(out/(key+'.ll'))],capture_output=True,text=True); print(key,r.returncode,r.stderr[-1500:]); assert r.returncode==0
