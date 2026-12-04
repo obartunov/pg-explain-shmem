@@ -1,0 +1,114 @@
+--- a/src/backend/postmaster/postmaster.c
++++ b/src/backend/postmaster/postmaster.c
+@@ -503,6 +503,8 @@
+ 	bool		listen_addr_saved = false;
+ 	char	   *output_config_variable = NULL;
+ 	bool		explain_shmem = false;
++	bool		estimate_core = false;
++	const char *estimate_wal_segment_size = NULL;
+ 	StringInfoData shmem_report;
+ 
+ 	InitProcessGlobals();
+@@ -620,6 +622,16 @@
+ 				break;
+ 
+ 			case '-':
++				if (strcmp(optctx.optarg, "explain-shmem=core") == 0)
++				{
++					explain_shmem = estimate_core = true;
++					break;
++				}
++				if (strncmp(optctx.optarg, "estimate-wal-segment-size=", 26) == 0)
++				{
++					estimate_wal_segment_size = optctx.optarg + 26;
++					break;
++				}
+ 				if (strcmp(optctx.optarg, "explain-shmem") == 0)
+ 				{
+ 					explain_shmem = true;
+@@ -799,7 +811,21 @@
+ 	 * Locate the proper configuration files and data directory, and read
+ 	 * postgresql.conf for the first time.
+ 	 */
+-	if (!SelectConfigFiles(userDoption, progname))
++	if (estimate_wal_segment_size != NULL && !estimate_core)
++		ereport(ERROR, (errmsg("--estimate-wal-segment-size requires --explain-shmem=core")));
++	if (estimate_core)
++	{
++		const char *datadir = GetConfigOption("data_directory", false, false);
++
++		if (userDoption || ConfigFileName || (datadir && *datadir))
++			ereport(ERROR, (errmsg("core estimate does not read cluster configuration")));
++		if (shared_preload_libraries_string && *shared_preload_libraries_string)
++			ereport(ERROR, (errmsg("core estimate does not support shared_preload_libraries")));
++		if (estimate_wal_segment_size)
++			SetConfigOption("wal_segment_size", estimate_wal_segment_size,
++							PGC_INTERNAL, PGC_S_DYNAMIC_DEFAULT);
++	}
++	else if (!SelectConfigFiles(userDoption, progname))
+ 		ExitPostmaster(2);
+ 
+ 	if (output_config_variable != NULL)
+@@ -842,14 +868,17 @@
+ 						PGC_S_OVERRIDE);
+ 	}
+ 
+-	/* Verify that DataDir looks reasonable */
+-	checkDataDir();
++	if (!estimate_core)
++	{
++		/* Verify that DataDir looks reasonable */
++		checkDataDir();
+ 
+-	/* Check that pg_control exists */
+-	checkControlFile();
++		/* Check that pg_control exists */
++		checkControlFile();
+ 
+-	/* And switch working directory into it */
+-	ChangeToDataDir();
++		/* And switch working directory into it */
++		ChangeToDataDir();
++	}
+ 
+ 	/*
+ 	 * Check for invalid combinations of GUC settings.
+@@ -918,7 +947,8 @@
+ 	 * so it must happen before opening sockets so that at exit, the socket
+ 	 * lockfiles go away after CloseServerPorts runs.
+ 	 */
+-	CreateDataDirLockFile(true);
++	if (!estimate_core)
++		CreateDataDirLockFile(true);
+ 
+ 	/*
+ 	 * Read the control file (for error checking and config info).
+@@ -929,7 +959,8 @@
+ 	 * processes will inherit the correct function pointer and not need to
+ 	 * repeat the test.
+ 	 */
+-	LocalProcessControlFile(false);
++	if (!estimate_core)
++		LocalProcessControlFile(false);
+ 
+ 	/*
+ 	 * Register the apply launcher.  It's probably a good idea to call this
+@@ -951,7 +982,7 @@
+ 	 * Initialize SSL library, if specified.
+ 	 */
+ #ifdef USE_SSL
+-	if (EnableSSL)
++	if (EnableSSL && !estimate_core)
+ 	{
+ 		(void) secure_initialize(true);
+ 		LoadedSSL = true;
+@@ -1009,6 +1040,9 @@
+ 	/* Like runtime-computed -C, exit before allocating shared memory. */
+ 	if (explain_shmem)
+ 	{
++		if (estimate_core)
++			appendStringInfo(&shmem_report, "Scope\tcore-only; no configuration files or preload libraries\n"
++							 "WAL segment size bytes\t%d\n", wal_segment_size);
+ 		if (fputs(shmem_report.data, stdout) == EOF || fflush(stdout) == EOF)
+ 			ereport(ERROR,
+ 					(errcode_for_file_access(),
