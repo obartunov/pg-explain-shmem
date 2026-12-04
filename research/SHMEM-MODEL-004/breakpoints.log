@@ -1,0 +1,6 @@
+auto downward subtotal steps 49 concurrency steps 49
+fixed concurrency 32: 900 strict increases
+182 (64, 8734720) (32, 4409344)
+183 (63, 8633144) (32, 4426568)
+950 (16, 8986624) (32, 17637376)
+951 (15, 8454200) (32, 17654600)
