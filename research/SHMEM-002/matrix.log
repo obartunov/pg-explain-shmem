@@ -1,0 +1,30 @@
+PASS wal1-default: 156647424 bytes, 75 pages, 80 rows identical, stock actual=exact
+PASS wal1-buffers512: 571736064 bytes, 273 pages, 80 rows identical, stock actual=exact
+PASS wal1-connections300: 173006848 bytes, 83 pages, 80 rows identical, stock actual=not run
+PASS wal1-locks256: 163250176 bytes, 78 pages, 80 rows identical, stock actual=not run
+PASS wal1-wal16mb: 172392448 bytes, 83 pages, 80 rows identical, stock actual=not run
+PASS wal1-dsm32mb: 190201856 bytes, 91 pages, 81 rows identical, stock actual=not run
+PASS wal1-io-sync: 156647424 bytes, 75 pages, 78 rows identical, stock actual=not run
+PASS wal1-io-worker: 153706496 bytes, 74 pages, 80 rows identical, stock actual=not run
+PASS wal1-logical0: 156647424 bytes, 75 pages, 80 rows identical, stock actual=not run
+PASS wal1-prepared: 162742272 bytes, 78 pages, 80 rows identical, stock actual=not run
+PASS wal1-mix: 635379712 bytes, 303 pages, 81 rows identical, stock actual=exact
+PASS wal16-default: 159793152 bytes, 77 pages, 80 rows identical, stock actual=exact
+PASS wal16-buffers512: 587481088 bytes, 281 pages, 80 rows identical, stock actual=exact
+PASS wal16-connections300: 176152576 bytes, 84 pages, 80 rows identical, stock actual=not run
+PASS wal16-locks256: 166395904 bytes, 80 pages, 80 rows identical, stock actual=not run
+PASS wal16-wal16mb: 172392448 bytes, 83 pages, 80 rows identical, stock actual=not run
+PASS wal16-dsm32mb: 193347584 bytes, 93 pages, 81 rows identical, stock actual=not run
+PASS wal16-io-sync: 159793152 bytes, 77 pages, 78 rows identical, stock actual=not run
+PASS wal16-io-worker: 156852224 bytes, 75 pages, 80 rows identical, stock actual=not run
+PASS wal16-logical0: 159793152 bytes, 77 pages, 80 rows identical, stock actual=not run
+PASS wal16-prepared: 165888000 bytes, 80 pages, 80 rows identical, stock actual=not run
+PASS wal16-mix: 651124736 bytes, 311 pages, 81 rows identical, stock actual=exact
+PASS rejected bad-seg
+PASS rejected preload
+PASS rejected D
+PASS rejected config
+PASS rejected data-directory
+PASS rejected C
+COUNTEREXAMPLE: core estimate accepts min_wal_size=2MB while full startup rejects: 2026-12-04 19:46:52.651 GMT [5499] FATAL:  "min_wal_size" must be at least twice "wal_segment_size"
+2026-12-04 19:46:52.651 GMT [5499] LOG:  database system is shut down
